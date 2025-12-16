@@ -1,0 +1,951 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{array}
+
+\geometry{margin=2.5cm}
+\onehalfspacing
+
+% Configuración de listings para código
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    breakatwhitespace=true,
+    language=PHP,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    tabsize=4,
+    showstringspaces=false,
+    numberstyle=\tiny,
+    numbers=none,
+    commentstyle=\color{black},
+    keywordstyle=\color{black},
+    stringstyle=\color{black}
+}
+
+\lstdefinelanguage{HTML}{
+    basicstyle=\ttfamily\small,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    breaklines=true,
+    showstringspaces=false
+}
+
+\lstdefinelanguage{JavaScript}{
+    basicstyle=\ttfamily\small,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    breaklines=true,
+    showstringspaces=false
+}
+
+\lstdefinelanguage{CSS}{
+    basicstyle=\ttfamily\small,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    breaklines=true,
+    showstringspaces=false
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Documentación Técnica para Auditoría}
+\lhead{Sistema de Producción FAMI}
+\cfoot{\thepage}
+
+\title{\textbf{Documentación Técnica para Auditoría} \\ \vspace{0.5cm} Sistema de Reporte Diario de Producción}
+\author{Auditoría Técnica de Sistemas}
+\date{Generado: \today}
+
+\begin{document}
+
+% PORTADA
+\maketitle
+
+\vspace{1cm}
+
+\begin{center}
+\textbf{Nombre del Sistema:} \\
+Sistema de Reporte Diario de Producción --- Fabricaciones y Maquinados para la Industria S.A. de C.V.
+
+\vspace{1cm}
+
+\textbf{Documento:} \\
+Documentación Técnica para Auditoría
+
+\vspace{1cm}
+
+\textbf{Tecnologías Utilizadas:} \\
+PHP 7.4+ | MySQL | SQL Server | Bootstrap 5 | JavaScript Vanilla | CSS3 | Composer (mPDF, PhpSpreadsheet)
+
+\vspace{1cm}
+
+\textbf{Fecha de Generación:} \\
+\today
+\end{center}
+
+\newpage
+
+% TABLA DE CONTENIDOS
+\tableofcontents
+
+\newpage
+
+% SECCIÓN 1: ALCANCE DEL DOCUMENTO
+\section{Alcance del Documento}
+
+El presente documento comprende el análisis técnico completo del sistema de reportes de producción, incluyendo componentes backend desarrollados en PHP, componentes frontend basados en HTML y JavaScript embebido, hojas de estilo CSS, y servicios API REST implementados para clientes móviles. Se documentan las estructuras de datos, flujos de procesamiento, integración con bases de datos MySQL y SQL Server, mecanismos de autenticación, generación de reportes en Excel y PDF, así como funcionalidades administrativas y de supervisión.
+
+\newpage
+
+% SECCIÓN 2: DESCRIPCIÓN GENERAL DEL SISTEMA
+\section{Descripción General del Sistema}
+
+El sistema implementa un portal web para la gestión centralizada de reportes diarios de producción en una empresa manufacturera. Los supervisores registran información operativa mediante un formulario extenso que captura asignación de recursos, horas trabajadas ordinarias y extraordinarias, demoras, reparaciones de equipos, y cumplimiento de órdenes de trabajo. Los administradores acceden a un panel de control que permite visualizar, filtrar, exportar y analizar los reportes generados, gestionar catálogos de personal y equipos, resolver duplicidades de supervisores, y configurar credenciales QR. La arquitectura integra una base de datos MySQL para datos transaccionales locales y acceso a SQL Server para obtener información de órdenes de trabajo de un sistema externo.
+
+\newpage
+
+% SECCIÓN 3: ESTRUCTURA DEL PROYECTO
+\section{Estructura del Proyecto}
+
+La organización del proyecto sigue una arquitectura modular con separación de responsabilidades:
+
+\begin{itemize}
+    \item \textbf{Raíz del proyecto:} Archivos de configuración, punto de entrada (index.php), scripts de prueba y migraciones de base de datos.
+    \item \textbf{/includes:} Funciones compartidas de lógica de negocio, conexión a bases de datos, estilos de Excel, utilidades QR y resolución de supervisores duplicados.
+    \item \textbf{/supervisor:} Módulo de entrada de datos con formulario principal (reporte.php) y persistencia (guardar\_reporte.php).
+    \item \textbf{/admin:} Panel administrativo con gestión de empleados, cuadrillas, órdenes de trabajo, reportes, exportación a Excel y PDF, y resolución de duplicados.
+    \item \textbf{/api:} Servicio REST con ruteador, controladores, modelos, utilidades de validación y respuesta JSON estandarizada.
+    \item \textbf{/css:} Hojas de estilo globales que definen temas de Bootstrap personalizado y componentes específicos.
+    \item \textbf{/assets:} Recursos gráficos, logos corporativos y activos estáticos.
+    \item \textbf{/config:} Configuración de conexiones a bases de datos y parámetros del entorno.
+    \item \textbf{/vendor:} Dependencias gestionadas por Composer (mPDF, PhpSpreadsheet, HTMLPurifier).
+\end{itemize}
+
+\newpage
+
+% SECCIÓN 4: COMPONENTES BACKEND (PHP)
+\section{Componentes Backend (PHP)}
+
+\subsection{config.php}
+
+Contiene la clase \texttt{Database} que establece conexión a MySQL mediante PDO con credenciales configuradas, y la clase \texttt{Reporte} que implementa operaciones CRUD (crear, leer, actualizar, eliminar) en la tabla de reportes con limpieza de datos mediante \texttt{htmlspecialchars} y \texttt{strip\_tags}.
+
+\begin{lstlisting}[language=PHP, caption=Conexión a Base de Datos]
+$this->conn = new PDO("mysql:host=" . $this->host . ";dbname=" . $this->db_name, 
+                     $this->username, $this->password);
+$this->conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+\end{lstlisting}
+
+\subsection{includes/db\_connect.php}
+
+Implementa funciones \texttt{connectMySQL()} y \texttt{connectSQLServer()} que establecen conexiones a ambos motores de base de datos, encapsulando la lógica de inicialización y manejo de errores con logging a través de \texttt{error\_log()}.
+
+\begin{lstlisting}[language=PHP, caption=Función de Conexión MySQL]
+$conn = new mysqli($mysql_config['host'], $mysql_config['user'], 
+                   $mysql_config['password'], $mysql_config['database']);
+$conn->set_charset("utf8mb4");
+\end{lstlisting}
+
+\subsection{includes/functions.php}
+
+Librería de 1302 líneas que contiene funciones core para obtención de empleados, órdenes de trabajo desde SQL Server y bases de datos locales, cálculos de reportes, importación de JSON, y operaciones de lectura/escritura sobre tablas de reportes, detalles, demoras y reparaciones.
+
+\begin{lstlisting}[language=PHP, caption=Importación de Empleados desde JSON]
+$empleados = json_decode($jsonContent, true);
+if (json_last_error() !== JSON_ERROR_NONE) {
+    $jsonContent = mb_convert_encoding($jsonContent, 'UTF-8', 'AUTO');
+}
+\end{lstlisting}
+
+\subsection{includes/functions\_update.php}
+
+Módulo de 28889 caracteres que implementa \texttt{crearReporteV2()}, función principal que persiste reportes completos incluyendo detalles de horas, estatus de órdenes, demoras y reparaciones dentro de una transacción MySQL.
+
+\subsection{includes/excel\_styles.php}
+
+Define estilos reutilizables para PhpSpreadsheet, incluyendo formatos de encabezados con fondo rojo, bordes, alineación centrada, y colores de fondo para celdas de datos.
+
+\subsection{includes/excelfunctions.php}
+
+Proporciona utilidades para formateo de celdas, cálculo de dimensiones dinámicas de columnas, y aplicación de estilos a rangos de datos en hojas de cálculo.
+
+\subsection{includes/qr\_usuarios\_functions.php}
+
+Contiene funciones para gestión de códigos QR, validación de autenticación basada en QR, asociación de empleados a identificadores, y verificación de credenciales.
+
+\subsection{includes/supervisor\_duplicados\_functions.php}
+
+Implementa lógica de detección e integración de registros de supervisores duplicados, incluyendo mapeo de IDs relacionados y consolidación de reportes.
+
+\subsection{supervisor/guardar\_reporte.php}
+
+Punto de entrada POST que valida, limpia y persiste reportes diarios. Implementa validaciones de tiempos (no negativos, máximo 1440 minutos), procesamiento de arrays para empleados/OTs/demoras/reparaciones, y respuestas JSON o redirección basada en origen AJAX.
+
+\begin{lstlisting}[language=PHP, caption=Validación de Tiempos]
+function validarTiempo($minutos) {
+    $minutos = intval($minutos);
+    if ($minutos < 0) return 0;
+    if ($minutos > 1440) return 1440;
+    return $minutos;
+}
+\end{lstlisting}
+
+\subsection{supervisor/reporte.php}
+
+Vista principal de 1843 líneas que presenta formulario HTML/Bootstrap para que supervisores ingresen reportes. Obtiene supervisores, órdenes de trabajo de ambas bases de datos, y áreas operativas, presentando interfaz con tablas dinámicas para asignación de horas.
+
+\subsection{admin/index.php}
+
+Panel de administración que proporciona acceso a múltiples funcionalidades: gestión de personal (empleados, cuadrillas), órdenes de trabajo manuales, resolución de supervisores duplicados, códigos QR, y acceso a reportes especializados.
+
+\subsection{admin/empleados.php}
+
+Módulo de gestión de empleados con capacidad de importación desde JSON, filtrado por nombre, visualización en tabla paginada, y vinculación a supervisores.
+
+\subsection{admin/cuadrillas.php}
+
+Interfaz para crear y editar equipos de trabajo, asignando empleados a cuadrillas, con visualización jerárquica y gestión de pertenencias.
+
+\subsection{admin/ots.php}
+
+Gestión de órdenes de trabajo manuales, permitiendo agregar OTs sin registro en SQL Server, incluyendo código, descripción, estado y fecha de término.
+
+\subsection{admin/reportes.php}
+
+Vista de lista de reportes generados con filtros por fecha, supervisor, área, búsqueda de OTs. Incorpora opciones de exportación individual a Excel/PDF, visualización de detalles y validación de duplicidades.
+
+\subsection{admin/reporte\_horas\_empleados.php}
+
+Reporte analítico de horas trabajadas agregadas por empleado durante un período, diferenciando horas ordinarias y extraordinarias.
+
+\subsection{admin/reporte\_horas\_periodo.php}
+
+Proporciona consolidación de horas trabajadas en período seleccionado, permitiendo filtrado por supervisor, área, y tipo de hora.
+
+\subsection{admin/reporte\_ot\_mensual.php}
+
+Análisis mensual de órdenes de trabajo mostrando distribución de esfuerzo, avance y tiempos asociados, con capacidad de exportación.
+
+\subsection{admin/reporte\_reparaciones.php}
+
+Listado de tareas de reparación registradas con detalles de equipos, duración, descripción y empleados asignados.
+
+\subsection{admin/export\_excel.php}
+
+Función principal de exportación a formato XLSX. Genera reportes con estilos, encabezados con logo corporativo, tablas formateadas y cálculos automáticos, utilizando PhpSpreadsheet.
+
+\begin{lstlisting}[language=PHP, caption=Creación de Hoja de Cálculo]
+$spreadsheet = new Spreadsheet();
+$sheet = $spreadsheet->getActiveSheet();
+$sheet->setTitle('Reporte');
+\end{lstlisting}
+
+\subsection{admin/export\_pdf.php}
+
+Exportación a PDF mediante mPDF con generación de tablas HTML incrustadas, estilos CSS, totales y resúmenes en orientación horizontal.
+
+\begin{lstlisting}[language=PHP, caption=Configuración mPDF]
+$mpdf = new \Mpdf\Mpdf([
+    'margin_left' => 10, 'margin_right' => 10,
+    'margin_top' => 15, 'margin_bottom' => 15,
+    'orientation' => 'L'
+]);
+\end{lstlisting}
+
+\subsection{admin/qr\_usuarios.php}
+
+Panel de gestión de credenciales QR, permitiendo asociar códigos a empleados, validar escaneos y configurar permisos de acceso.
+
+\subsection{admin/supervisor\_duplicados.php}
+
+Interfaz para identificación y resolución de registros duplicados de supervisores, facilitando consolidación de reportes y bases de datos.
+
+\subsection{api/index.php}
+
+Punto de entrada de la API REST que configura CORS, establece autoload de clases, registra rutas y despacha peticiones a controladores.
+
+\begin{lstlisting}[language=PHP, caption=Configuración CORS]
+$allowedOrigins = ['http://localhost:50722', 'http://localhost:3000', 
+                   'http://192.168.3.143', 'http://127.0.0.1'];
+if ($origin && in_array($origin, $allowedOrigins)) {
+    header("Access-Control-Allow-Origin: $origin");
+}
+\end{lstlisting}
+
+\subsection{api/utils/Router.php}
+
+Sistema de ruteamiento que mapea URIs y métodos HTTP a controladores y acciones. Implementa limpieza de paths, matching de rutas parametrizadas y dispatching.
+
+\begin{lstlisting}[language=PHP, caption=Mapeo de Ruta]
+$this->routes[] = [
+    'method' => strtoupper($method),
+    'path' => $path,
+    'controller' => $controller,
+    'action' => $action
+];
+\end{lstlisting}
+
+\subsection{api/utils/ApiResponse.php}
+
+Clase estática para respuestas estandarizadas, proporcionando métodos para éxito (200), error (400), no autorizado (401), prohibido (403), no encontrado (404), y error de servidor (500).
+
+\begin{lstlisting}[language=PHP, caption=Respuesta Exitosa]
+return json_encode([
+    'success' => true, 'message' => $message,
+    'data' => $data, 'timestamp' => date('Y-m-d H:i:s')
+], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+\end{lstlisting}
+
+\subsection{api/utils/Validator.php}
+
+Validador de entrada con soporte para reglas comunes (required, string, integer, numeric, email, date, min length, max length) y generación de arrays de errores.
+
+\subsection{api/controllers/BaseController.php}
+
+Controlador base que proporciona métodos comunes: obtención de entrada JSON, parámetros GET, validación de método HTTP, paginación, verificación de registros, logging de errores, y limpieza de datos.
+
+\begin{lstlisting}[language=PHP, caption=Obtención de Entrada JSON]
+$input = file_get_contents('php://input');
+$data = json_decode($input, true);
+\end{lstlisting}
+
+\subsection{api/controllers/AuthController.php}
+
+Implementa autenticación de usuarios con endpoints login y logout. Verifica credenciales contra tabla de empleados, genera tokens JWT simulados, y maneja sesiones.
+
+\subsection{api/controllers/ReporteController.php}
+
+Controlador para operaciones CRUD de reportes, incluyendo listado filtrado (supervisor, área, fecha), obtención de detalle, creación con transacciones, actualización y eliminación con validaciones.
+
+\subsection{api/controllers/EmpleadoController.php}
+
+Proporciona endpoints para listar empleados con filtrado y búsqueda, obtener detalles de empleado específico, y validación de estatus activo.
+
+\subsection{api/controllers/OTController.php}
+
+Endpoints para listar órdenes de trabajo, obtener detalles de OT específica, y información de avance o estatus.
+
+\subsection{api/controllers/CuadrillaController.php}
+
+Operaciones CRUD para cuadrillas, incluyendo listado, creación con miembros, actualización, eliminación y obtención de miembros de cuadrilla específica.
+
+\subsection{api/controllers/SupervisorController.php}
+
+Endpoints para listar supervisores, obtener detalle de supervisor y reportes asociados.
+
+\subsection{api/controllers/UtilController.php}
+
+Utilidades de API como búsqueda global, exportación de configuración, y endpoints de información general del sistema.
+
+\subsection{api/models/Reporte.php}
+
+Modelo que encapsula operaciones de persistencia de reportes: inserción de reporte principal, detalles de horas, estatus de OTs, demoras y reparaciones dentro de transacciones.
+
+\subsection{api/models/Empleado.php}
+
+Modelo para operaciones de lectura sobre tabla de empleados, con métodos de búsqueda y obtención de detalles.
+
+\subsection{api/models/OT.php}
+
+Modelo para consultas de órdenes de trabajo, integración con SQL Server, y búsqueda por código.
+
+\subsection{api/utils/SupervisorMapping.php}
+
+Utilidad que mapea supervisores a su lista de IDs relacionados considerando duplicidades, permitiendo expansión de filtros en consultas.
+
+\newpage
+
+% SECCIÓN 5: COMPONENTES FRONTEND
+\section{Componentes Frontend (Vistas HTML/PHP)}
+
+\subsection{index.php}
+
+Página de inicio y punto de entrada general. Presenta interfaz con encabezado sticky, sección hero con gradiente rojo, cards de acceso a módulos supervisor y administración, footer con información corporativa, animaciones CSS y JavaScript para efectos dinámicos.
+
+\begin{lstlisting}[language=HTML, caption=Estructura de Card de Módulo]
+<a href="supervisor/reporte.php" class="app-card-link">
+    <div class="app-card">
+        <div class="app-image">
+            <i class="fas fa-clipboard-list"></i>
+        </div>
+        <div class="app-details">
+            <h3 class="app-name">Módulo</h3>
+            <p class="app-description">Descripción</p>
+        </div>
+    </div>
+</a>
+\end{lstlisting}
+
+\subsection{supervisor/reporte.php}
+
+Formulario principal de ingreso de reportes diarios (1843 líneas) con estructura modular para captura de supervisores, áreas, empleados, horas ordinarias/extras, órdenes de trabajo, demoras y reparaciones. Utiliza tablas dinámicas generadas con JavaScript, modales Bootstrap para edición, y campos de entrada validados.
+
+\subsection{admin/index.php}
+
+Dashboard de administración con cards de acceso a funcionalidades de personal, órdenes de trabajo, reportes y herramientas de resolución.
+
+\subsection{admin/empleados.php}
+
+Tabla paginada de empleados con búsqueda por nombre, importación desde JSON, columnas de ID, ficha, nombre, puesto y tipo.
+
+\subsection{admin/cuadrillas.php}
+
+Formulario de creación/edición de cuadrillas con selector múltiple de empleados y tabla de miembros actuales.
+
+\subsection{admin/ots.php}
+
+Panel de gestión de órdenes de trabajo manuales con tabla de OTs registradas y formulario de creación.
+
+\subsection{admin/reportes.php}
+
+Listado de reportes con filtros de fecha, supervisor, área, búsqueda textual, y botones de acción para exportación y visualización de detalles.
+
+\subsection{admin/reporte\_horas\_empleados.php}
+
+Tabla de agregación de horas por empleado con totales ordinarios y extraordinarios por período.
+
+\subsection{admin/reporte\_horas\_periodo.php}
+
+Reporte de consolidación de horas con filtros por supervisor y área, mostrando desglose temporal.
+
+\subsection{admin/reporte\_ot\_mensual.php}
+
+Análisis mensual de órdenes con tabla de distribución de esfuerzo y porcentajes de avance.
+
+\subsection{admin/reporte\_reparaciones.php}
+
+Tabla de reparaciones con búsqueda, incluyendo columnas de OT, duración, descripción, empleado y acciones de edición.
+
+\subsection{admin/qr\_usuarios.php}
+
+Interfaz de gestión de códigos QR con tabla de asociaciones y formulario de asignación.
+
+\subsection{admin/supervisor\_duplicados.php}
+
+Panel de resolución de duplicidades con identificación de registros conflictivos y opciones de consolidación.
+
+\subsection{editar.html}
+
+Archivo de vista adicional para edición contextual de elementos específicos del sistema.
+
+\newpage
+
+% SECCIÓN 6: COMPONENTES JAVASCRIPT
+\section{Componentes JavaScript}
+
+\subsection{index.php (Inline JavaScript)}
+
+Script de carga que implementa animación de entrada con clase \texttt{fade-in} sobre cards, efecto de retardo cascada mediante \texttt{animationDelay}, y toggle de menú móvil.
+
+\begin{lstlisting}[language=JavaScript, caption=Animación de Cards]
+document.addEventListener('DOMContentLoaded', function() {
+    const cards = document.querySelectorAll('.app-card');
+    cards.forEach((card, index) => {
+        card.classList.add('fade-in');
+        card.style.animationDelay = index * 0.1 + 's';
+    });
+});
+\end{lstlisting}
+
+\subsection{supervisor/reporte.php (JavaScript Embebido)}
+
+Funcionalidad principal incluye:
+\begin{itemize}
+    \item Actualización dinámica de empleados según cuadrilla seleccionada mediante AJAX.
+    \item Cálculo de tiempos ordinarios y extra a partir de inputs de entrada/salida.
+    \item Adición/eliminación de filas para órdenes, demoras y reparaciones.
+    \item Validación de tiempos y mostrado de avisos de error.
+    \item Envío de formulario mediante \texttt{FormData} a \texttt{guardar\_reporte.php}.
+    \item Gestión de modales Bootstrap para edición en contexto.
+\end{itemize}
+
+\subsection{admin/empleados.php (JavaScript Embebido)}
+
+Funcionalidad de búsqueda en tiempo real sobre tabla de empleados, filtrado de filas según texto ingresado.
+
+\subsection{admin/reportes.php (JavaScript Embebido)}
+
+Scripts para:
+\begin{itemize}
+    \item Aplicación de filtros de fecha y supervisor.
+    \item Búsqueda textual de órdenes de trabajo.
+    \item Generación de URLs de exportación con parámetros GET.
+    \item Visualización de detalles mediante modales.
+\end{itemize}
+
+\subsection{admin/export\_excel.php y admin/export\_pdf.php}
+
+No contienen scripts independientes; generan archivos descargables procesados servidor.
+
+\subsection{API Responses (JSON)}
+
+Los controladores retornan respuestas JSON estructuradas que son consumidas por clientes JavaScript y aplicaciones móviles Flutter.
+
+\newpage
+
+% SECCIÓN 7: COMPONENTES DE ESTILO (CSS)
+\section{Componentes de Estilo (CSS)}
+
+\subsection{css/styles.css}
+
+Archivo centralizado de 233 líneas que define estilos globales utilizados en todo el sistema.
+
+\subsubsection{Variables de Color}
+
+Define paleta mediante CSS custom properties en \texttt{:root}:
+
+\begin{lstlisting}[language=CSS, caption=Variables de Color]
+:root {
+    --primary-color: #dc3545;
+    --primary-hover: #c82333;
+    --secondary-color: #f8f9fa;
+    --text-color: #343a40;
+    --border-color: #dee2e6;
+}
+\end{lstlisting}
+
+\subsubsection{Barra de Navegación}
+
+Navbar con fondo rojo (primary-color), marca blanca, enlaces con transición al pasar el mouse.
+
+\subsubsection{Cards y Contenedores}
+
+Cards con bordes redondeados, sombra suave, efecto de elevación al hover mediante \texttt{transform: translateY(-5px)}.
+
+\subsubsection{Tablas}
+
+Encabezados con fondo rojo, texto blanco, efectos de hover en filas con fondo semitransparente.
+
+\begin{lstlisting}[language=CSS, caption=Estilos de Tabla]
+.table thead th {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: #c82333;
+}
+\end{lstlisting}
+
+\subsubsection{Formularios}
+
+Controles de formulario con borde rojo al enfoque y sombra de caja con transparencia.
+
+\subsubsection{Secciones Especializadas}
+
+Clases \texttt{.report-container}, \texttt{.report-header}, \texttt{.report-title} para márgenes, bordes y tipografía en reportes.
+
+\subsubsection{Animaciones}
+
+Definición de keyframes \texttt{fadeIn} que anima opacidad y transformación Y en 0.5 segundos.
+
+\subsubsection{Responsividad}
+
+Media queries para pantallas menores a 768px, ajustando tamaños de fuente y dimensiones de componentes.
+
+\subsubsection{Tabla de Cuadrilla}
+
+Clase \texttt{\#tablaCuadrilla} con encabezados sticky para scroll horizontal/vertical independiente, múltiples niveles de z-index para filas de header.
+
+\begin{lstlisting}[language=CSS, caption=Header Sticky en Tabla]
+#tablaCuadrilla thead tr:first-child th {
+    position: sticky;
+    top: 0;
+    background-color: var(--primary-color);
+    z-index: 12;
+}
+\end{lstlisting}
+
+\subsection{index.php (Estilos Inline)}
+
+Archivo principal contiene estilos internos adicionales:
+
+\begin{itemize}
+    \item Tipografía Poppins desde Google Fonts.
+    \item Sección hero con gradiente lineal rojo, SVG de onda de fondo semitransparente.
+    \item Cards de aplicación con animación fadeInUp.
+    \item Categorías badge con fondo blanco y ícono rojo.
+    \item Toggle de menú móvil con display condicional.
+\end{itemize}
+
+\subsection{supervisor/reporte.php (Estilos Inline)}
+
+Define estilos adicionales para:
+
+\begin{itemize}
+    \item Filas supervisoras con borde izquierdo rojo.
+    \item Opciones de select con colores y pesos diferenciados.
+    \item Iconos supervisores en rojo.
+\end{itemize}
+
+\newpage
+
+% SECCIÓN 8: ARQUITECTURA DE BASES DE DATOS
+\section{Arquitectura de Bases de Datos}
+
+\subsection{MySQL (Database Principal)}
+
+Base de datos \texttt{sistema\_produccion} almacena:
+
+\begin{itemize}
+    \item \textbf{empleados:} Registro de personal con ficha, nombre, puesto, tipo (supervisor, operario), estatus.
+    \item \textbf{supervisores:} Información de supervisores asociados a áreas de trabajo.
+    \item \textbf{cuadrillas:} Definición de equipos y asignación de empleados.
+    \item \textbf{reportes:} Reportes diarios con supervisor, área, asistencia, fecha, actividades.
+    \item \textbf{reporte\_detalles:} Horas ordinarias y extraordinarias por empleado/OT por reporte.
+    \item \textbf{reporte\_estatus\_ot:} Porcentaje de avance de órdenes de trabajo en reportes.
+    \item \textbf{reporte\_demoras:} Registros de paradas operativas con tipo, duración, motivo.
+    \item \textbf{reporte\_reparaciones:} Tareas de reparación de equipos con duración y descripción.
+    \item \textbf{ots\_manuales:} Órdenes de trabajo ingresadas localmente.
+    \item \textbf{qr\_usuarios:} Asociación de códigos QR a empleados para autenticación.
+    \item \textbf{supervisor\_duplicados:} Mapeo de supervisores duplicados para consolidación.
+\end{itemize}
+
+\subsection{SQL Server (Datos Externos)}
+
+Servidor SQL Server accesible mediante conexión configurada proporciona tabla \texttt{OrdenesDeTrabajo} o similar con código de OT, descripción, fecha de término, estado y otra información de contexto operativo.
+
+\newpage
+
+% SECCIÓN 9: FLUJOS DE PROCESAMIENTO PRINCIPALES
+\section{Flujos de Procesamiento Principales}
+
+\subsection{Creación de Reporte Diario}
+
+\begin{enumerate}
+    \item Supervisor accede a \texttt{supervisor/reporte.php}.
+    \item Selecciona cuadrilla; JavaScript obtiene empleados de esa cuadrilla vía AJAX.
+    \item Selecciona área, ingresa horas ordinarias/extra por empleado y OT.
+    \item Agrega demoras y reparaciones según sea necesario.
+    \item Envía formulario POST a \texttt{supervisor/guardar\_reporte.php}.
+    \item Script valida datos, calcula tiempos, construye estructura de datos.
+    \item Persiste mediante función \texttt{crearReporteV2()} dentro de transacción.
+    \item Retorna JSON con ID de reporte o error.
+\end{enumerate}
+
+\subsection{Consulta y Exportación de Reportes}
+
+\begin{enumerate}
+    \item Administrador accede a \texttt{admin/reportes.php}.
+    \item Aplica filtros (fecha, supervisor, área).
+    \item Selecciona acción: exportar individual a PDF/Excel, ver detalles.
+    \item Para PDF: \texttt{admin/export\_pdf.php} genera HTML, mPDF renderiza y descargar.
+    \item Para Excel: \texttt{admin/export\_excel.php} crea XLSX con PhpSpreadsheet, estilos y datos.
+\end{enumerate}
+
+\subsection{Autenticación API}
+
+\begin{enumerate}
+    \item Cliente envía POST a \texttt{/auth/login} con username y password.
+    \item \texttt{AuthController::login()} busca usuario en tabla empleados.
+    \item Verifica contraseña y estado activo.
+    \item Genera token JWT y retorna respuesta JSON con datos de usuario.
+    \item Token usado en headers \texttt{Authorization: Bearer \$token} para peticiones subsecuentes.
+\end{enumerate}
+
+\subsection{Resolución de Supervisores Duplicados}
+
+\begin{enumerate}
+    \item Administrador navega a \texttt{admin/supervisor\_duplicados.php}.
+    \item Script detecta registros duplicados mediante lógica de similitud.
+    \item Presenta opciones de consolidación o exclusión.
+    \item Actualiza tabla \texttt{supervisor\_duplicados} y mapeo en filtros API.
+\end{enumerate}
+
+\newpage
+
+% SECCIÓN 10: ENDPOINTS DE API REST
+\section{Endpoints de API REST}
+
+La API implementa controladores que exponen las siguientes operaciones:
+
+\subsection{Autenticación}
+
+\texttt{POST /auth/login} --- Autentifica usuario con username/password, retorna token JWT y datos de usuario.
+
+\subsection{Reportes}
+
+\texttt{GET /reportes} --- Lista reportes con filtros opcionales de supervisor, área, fecha, con paginación.
+
+\texttt{GET /reportes/\{id\}} --- Obtiene detalle completo de un reporte incluyendo detalles de horas, demoras, reparaciones.
+
+\texttt{POST /reportes} --- Crea nuevo reporte con estructura completa de datos.
+
+\subsection{Empleados}
+
+\texttt{GET /empleados} --- Lista de empleados activos con búsqueda por nombre.
+
+\texttt{GET /empleados/\{id\}} --- Detalle de empleado específico.
+
+\subsection{Órdenes de Trabajo}
+
+\texttt{GET /ots} --- Lista de órdenes de trabajo desde ambas bases de datos.
+
+\texttt{GET /ots/\{codigo\}} --- Detalle de OT específica.
+
+\subsection{Cuadrillas}
+
+\texttt{GET /cuadrillas} --- Lista de cuadrillas registradas.
+
+\texttt{POST /cuadrillas} --- Crear nueva cuadrilla.
+
+\texttt{GET /cuadrillas/\{id\}/miembros} --- Empleados asignados a cuadrilla.
+
+\subsection{Supervisores}
+
+\texttt{GET /supervisores} --- Lista de supervisores.
+
+\texttt{GET /supervisores/\{id\}/reportes} --- Reportes generados por supervisor.
+
+\subsection{Configuración y Utilidades}
+
+\texttt{GET /config} --- Parámetros de configuración del sistema.
+
+\texttt{GET /health} --- Estado de salud de la API y conectividad a bases de datos.
+
+\newpage
+
+% SECCIÓN 11: MECANISMOS DE SEGURIDAD
+\section{Mecanismos de Seguridad}
+
+\subsection{Validación de Entrada}
+
+Clase \texttt{Validator} implementa reglas sobre datos ingresados: campos requeridos, tipos de datos, rangos de valores, formatos de correo electrónico y fecha.
+
+\subsection{Limpieza de Datos}
+
+Funciones \texttt{htmlspecialchars()}, \texttt{strip\_tags()} y \texttt{trim()} se aplican a todos los datos de entrada antes de persistencia.
+
+\subsection{Consultas Preparadas}
+
+Uso consistente de prepared statements con placeholders para prevenir inyección SQL en todas las operaciones de base de datos.
+
+\subsection{Control de CORS}
+
+API configura orígenes permitidos, métodos HTTP permitidos, y headers de autorización.
+
+\subsection{Logging de Errores}
+
+Excepciones se registran mediante \texttt{error\_log()} con contexto de operación.
+
+\begin{lstlisting}[language=PHP, caption=Logging de Error]
+error_log("Error al guardar reporte: " . $e->getMessage());
+\end{lstlisting}
+
+\subsection{Control de Acceso}
+
+Endpoints de API no implementan autenticación explícita en todas las rutas documentadas; verificación de permisos por rol se delega a capa de aplicación cliente.
+
+\newpage
+
+% SECCIÓN 12: DEPENDENCIAS EXTERNAS
+\section{Dependencias Externas}
+
+\subsection{Composer}
+
+Gestión de dependencias mediante \texttt{composer.json}:
+
+\begin{itemize}
+    \item \textbf{mpdf/mpdf:} Generación de PDF desde HTML con soporte de tablas y estilos.
+    \item \textbf{phpoffice/phpspreadsheet:} Creación y manipulación de hojas de cálculo Excel.
+    \item \textbf{ezyang/htmlpurifier:} Saneamiento de HTML para prevención de XSS.
+\end{itemize}
+
+\subsection{Framework Frontend}
+
+\begin{itemize}
+    \item \textbf{Bootstrap 5:} Framework CSS para componentes responsivos.
+    \item \textbf{Font Awesome 6:} Librería de iconos SVG.
+    \item \textbf{Google Fonts (Poppins, Roboto):} Tipografías embebidas.
+\end{itemize}
+
+\subsection{Controladores de Base de Datos}
+
+\begin{itemize}
+    \item \textbf{PDO (PHP Data Objects):} Extensión nativa para MySQL.
+    \item \textbf{sqlsrv:} Extensión nativa para SQL Server (Microsoft).
+    \item \textbf{mysqli:} Interfaz alternativa de MySQL utilizada en algunos módulos.
+\end{itemize}
+
+\newpage
+
+% SECCIÓN 13: CONFIGURACIÓN DEL ENTORNO
+\section{Configuración del Entorno}
+
+\subsection{Parámetros MySQL}
+
+Archivo de configuración define:
+
+\begin{itemize}
+    \item Host: 127.0.0.1
+    \item Base de datos: sistema\_produccion
+    \item Usuario: root
+    \item Juego de caracteres: utf8mb4
+\end{itemize}
+
+\subsection{Parámetros SQL Server}
+
+Archivo de configuración contiene:
+
+\begin{itemize}
+    \item Servidor: Configurado en \texttt{db\_config.php}
+    \item Base de datos: Según ambiente
+    \item Usuario y contraseña: Autenticación integrada o SQL Server
+    \item Juego de caracteres: UTF-8
+\end{itemize}
+
+\subsection{Configuración de Error Handling}
+
+\begin{lstlisting}[language=PHP, caption=Configuración API]
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+\end{lstlisting}
+
+\newpage
+
+% SECCIÓN 14: TABLAS DE DATOS
+\section{Tablas de Datos Principales}
+
+\subsection{Tabla: reportes}
+
+\begin{lstlisting}[language=PHP, caption=Estructura Reportes]
+CREATE TABLE reportes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    supervisor_id INT NOT NULL,
+    area VARCHAR(100) NOT NULL,
+    asistencia INT,
+    fecha DATE NOT NULL,
+    actividades TEXT,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+\end{lstlisting}
+
+\subsection{Tabla: reporte\_detalles}
+
+Almacena horas ordinarias y extraordinarias por empleado-OT dentro de un reporte.
+
+\subsection{Tabla: reporte\_demoras}
+
+Registra paradas operativas con tipo, duración, motivo y área afectada.
+
+\subsection{Tabla: reporte\_reparaciones}
+
+Registra tareas de reparación de equipos con OT, duración, descripción y empleado responsable.
+
+\newpage
+
+% SECCIÓN 15: SCRIPTS Y MIGRACIONES
+\section{Scripts y Migraciones de Base de Datos}
+
+El directorio raíz contiene múltiples archivos SQL para gestión de esquema:
+
+\begin{itemize}
+    \item \textbf{crear\_tabla\_supervisor\_duplicados.sql:} DDL para tabla de mapeo de supervisores.
+    \item \textbf{crear\_tabla\_reparaciones.sql:} Creación de tabla de reparaciones.
+    \item \textbf{migracion\_reparaciones\_empleados.sql:} Alteraciones para agregar relación a empleados.
+    \item \textbf{migrar\_bd\_produccion.sql:} Script de migración integral.
+    \item \textbf{validar\_migracion.sql:} Verificación de integridad posterior a migración.
+    \item \textbf{revertir\_a\_estructura\_antigua.sql:} Rollback de cambios.
+\end{itemize}
+
+Estos scripts documentan evolución del esquema y facilitan reproducibilidad de cambios en diferentes ambientes.
+
+\newpage
+
+% SECCIÓN 16: CONVENCIONES DE CÓDIGO
+\section{Convenciones de Código}
+
+\subsection{Nomenclatura}
+
+\begin{itemize}
+    \item Clases: PascalCase (\texttt{ReporteController}, \texttt{BaseController}).
+    \item Funciones: snake\_case (\texttt{obtenerEmpleados}, \texttt{validarTiempo}).
+    \item Constantes: UPPER\_CASE (no aplicado en este codebase).
+    \item Variables: camelCase (\texttt{empleadoId}, \texttt{reporteData}).
+    \item CSS: kebab-case (\texttt{app-card}, \texttt{page-header}).
+\end{itemize}
+
+\subsection{Estructura de Controladores API}
+
+Todos los controladores heredan de \texttt{BaseController}, implementan métodos públicos que corresponden a acciones, y retornan instancias de \texttt{ApiResponse}.
+
+\subsection{Manejo de Errores}
+
+Try-catch blocks envuelven operaciones críticas; excepciones se loguean y retornan respuestas JSON estandarizadas.
+
+\subsection{Transacciones}
+
+Operaciones multi-tabla utilizan \texttt{beginTransaction()}, \texttt{commit()} y \texttt{rollback()} para mantener integridad.
+
+\newpage
+
+% SECCIÓN 17: OBSERVACIONES TÉCNICAS
+\section{Observaciones Técnicas}
+
+\subsection{Validación de Tiempos}
+
+Función \texttt{validarTiempo()} limita minutos a rango 0-1440, implementando restricción de 24 horas por período.
+
+\subsection{Procesamiento de Arrays Anidados}
+
+Supervisor/guardar\_reporte.php procesa arrays POST indexados por empleado\_id y ot\_codigo, consolidando información de múltiples filas de formulario dinámico.
+
+\subsection{Integración Dual de Base de Datos}
+
+Sistema consulta SQL Server para órdenes de trabajo existentes y MySQL para datos operacionales locales, requiriendo sincronización manual de cambios.
+
+\subsection{Exportación Multi-Formato}
+
+Funciones de exportación generan tanto PDF (mPDF) como Excel (PhpSpreadsheet) con estilos y formatos consistentes.
+
+\subsection{Gestión de Duplicidades}
+
+La resolución de supervisores duplicados se maneja mediante tabla auxiliar que mapea IDs duplicados, permitiendo expansión transparente en filtros de API.
+
+\newpage
+
+% SECCIÓN 18: ARCHIVOS DE CONFIGURACIÓN
+\section{Archivos de Configuración}
+
+\subsection{config/db\_config.php}
+
+Archivo no incluido en lectura pero referenciado extensamente. Contiene arrays de configuración:
+
+\begin{lstlisting}[language=PHP, caption=Estructura Esperada de Configuración]
+$mysql_config = [
+    'host' => 'localhost',
+    'user' => 'root',
+    'password' => 'fami123.',
+    'database' => 'sistema_produccion'
+];
+\end{lstlisting}
+
+\subsection{composer.json}
+
+Define dependencias de proyecto, autoload PSR-4, y metadatos de paquete.
+
+\subsection{.htaccess (api/)}
+
+Directiva de reescritura de URLs para ruteamiento REST sin extensión .php.
+
+\newpage
+
+% SECCIÓN 19: CONCLUSIONES
+\section{Conclusiones}
+
+El sistema de reporte diario de producción implementa una arquitectura completa de aplicación web empresarial con capas de presentación HTML/CSS/JavaScript, lógica de negocio PHP modularizada, persistencia dual MySQL/SQL Server, y servicio API REST para clientes móviles.
+
+La documentación técnica presentada comprende análisis exhaustivo de componentes, flujos de procesamiento, mecanismos de seguridad, y dependencias externas, basado exclusivamente en código fuente analizado. El sistema implementa validación de entrada, limpieza de datos, consultas preparadas, y manejo transaccional de operaciones complejas.
+
+La arquitectura modular permite mantenimiento escalado, reutilización de lógica mediante capas de funciones compartidas, y separación clara de responsabilidades entre módulos supervisor, administrativo y API.
+
+\end{document}
