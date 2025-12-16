@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(php test_supervisor_crud.php:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

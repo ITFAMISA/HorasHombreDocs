@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Reportes - CRUD</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        .card {
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            border: none;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+        .btn-action {
+            margin: 2px;
+            border-radius: 8px;
+        }
+        .table-responsive {
+            border-radius: 15px;
+            overflow: hidden;
+        }
+        .table th {
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            font-weight: 600;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .table td {
+            vertical-align: middle;
+            text-align: center;
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+        }
+        .modal-content {
+            border-radius: 15px;
+            border: none;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+        .btn-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+        }
+        .btn-gradient:hover {
+            background: linear-gradient(135deg, #5a6fd8 0%, #6b4190 100%);
+            color: white;
+            transform: translateY(-2px);
+            transition: all 0.3s ease;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 15px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .search-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .stats-card {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+        }
+        .pagination-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .pagination-info {
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .pagination {
+            margin: 0;
+        }
+        .page-link {
+            border-radius: 8px;
+            margin: 0 2px;
+            border: 2px solid #e9ecef;
+            color: #667eea;
+        }
+        .page-link:hover {
+            background-color: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+        .page-item.active .page-link {
+            background-color: #667eea;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-chart-line me-3"></i>Sistema de Reportes de Producción</h1>
+            <p class="mb-0">Gestión completa de reportes de supervisión</p>
+        </div>
+
+        <!-- Buscador y botón agregar -->
+        <div class="search-container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" class="form-control" id="searchInput" placeholder="Buscar por área, supervisor o actividades...">
+                    </div>
+                </div>
+                <div class="col-md-4 text-end">
+                    <button class="btn btn-gradient btn-lg" data-bs-toggle="modal" data-bs-target="#reporteModal">
+                        <i class="fas fa-plus me-2"></i>Nuevo Reporte
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <h3 id="totalReportes">0</h3>
+                    <p class="mb-0">Total Reportes</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card" style="background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);">
+                    <h3 id="reportesHoy">0</h3>
+                    <p class="mb-0">Reportes Hoy</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card" style="background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);">
+                    <h3 id="promedioAsistencia">0%</h3>
+                    <p class="mb-0">Promedio Asistencia</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                    <h3 id="areasActivas">0</h3>
+                    <p class="mb-0">Áreas Activas</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de reportes -->
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Lista de Reportes</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="reportesTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Supervisor ID</th>
+                                <th>Área</th>
+                                <th>Asistencia</th>
+                                <th>Fecha</th>
+                                <th>Actividades</th>
+                                <th>Fecha Creación</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportesTableBody">
+                            <!-- Los datos se cargarán aquí dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container">
+            <div class="pagination-info">
+                Mostrando <span id="showingStart">0</span> - <span id="showingEnd">0</span> de <span id="totalRecords">0</span> reportes
+            </div>
+            <nav>
+                <ul class="pagination" id="paginationControls">
+                    <!-- Los controles se generarán dinámicamente -->
+                </ul>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar reporte -->
+    <div class="modal fade" id="reporteModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">
+                        <i class="fas fa-plus-circle me-2"></i>Nuevo Reporte
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="reporteForm">
+                        <input type="hidden" id="reporteId">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="supervisorId" class="form-label">
+                                    <i class="fas fa-user-tie me-1"></i>Supervisor
+                                    <span class="text-danger" id="requiredSupervisor">*</span>
+                                </label>
+                                <select class="form-select" id="supervisorId" required>
+                                    <option value="">Seleccionar supervisor...</option>
+                                    <!-- Los supervisores se cargarán dinámicamente -->
+                                </select>
+                                <small class="text-muted">En modo edición, solo se actualiza si cambias el valor</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="area" class="form-label">
+                                    <i class="fas fa-building me-1"></i>Área
+                                    <span class="text-danger" id="requiredArea">*</span>
+                                </label>
+                                <select class="form-select" id="area" required>
+                                    <option value="">Seleccionar área...</option>
+                                    <option value="Decking">Decking</option>
+                                    <option value="Pintura">Pintura</option>
+                                    <option value="Mainframe">Mainframe</option>
+                                    <option value="Torres PV">Torres PV</option>
+                                    <option value="Subensambles Nave 3">Subensambles Nave 3</option>
+                                    <option value="Subensambles Nave 1">Subensambles Nave 1</option>
+                                    <option value="Habilitado">Habilitado</option>
+                                    <option value="Derrick">Derrick</option>
+                                    <option value="Almacen">Almacen</option>
+                                    <option value="Maquinados">Maquinados</option>
+                                    <option value="Materiales">Materiales</option>
+                                    <option value="Mantenimiento">Mantenimiento</option>
+
+                                </select>
+                                <small class="text-muted">En modo edición, solo se actualiza si cambias el valor</small>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="asistencia" class="form-label">
+                                    <i class="fas fa-users me-1"></i>Asistencia
+                                    <span class="text-danger" id="requiredAsistencia">*</span>
+                                </label>
+                                <input type="number" class="form-control" id="asistencia" min="0" required>
+                                <small class="text-muted">En modo edición, solo se actualiza si cambias el valor</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="fecha" class="form-label">
+                                    <i class="fas fa-calendar me-1"></i>Fecha
+                                    <span class="text-danger" id="requiredFecha">*</span>
+                                </label>
+                                <input type="date" class="form-control" id="fecha" required>
+                                <small class="text-muted">En modo edición, solo se actualiza si cambias el valor</small>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="actividades" class="form-label">
+                                <i class="fas fa-tasks me-1"></i>Actividades
+                                <span class="text-danger" id="requiredActividades">*</span>
+                            </label>
+                            <textarea class="form-control" id="actividades" rows="4" placeholder="Describe las actividades realizadas..." required></textarea>
+                            <small class="text-muted">En modo edición, solo se actualiza si cambias el valor</small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Cancelar
+                    </button>
+                    <button type="button" class="btn btn-gradient" id="guardarReporte">
+                        <i class="fas fa-save me-1"></i>Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación para eliminar -->
+    <div class="modal fade" id="confirmarEliminar" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Confirmar Eliminación
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>¿Estás seguro de que deseas eliminar este reporte?</p>
+                    <p class="text-muted">Esta acción no se puede deshacer.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" id="confirmarEliminarBtn">
+                        <i class="fas fa-trash me-1"></i>Eliminar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let reportes = [];
+        let reportesFiltrados = [];
+        let reporteAEliminar = null;
+        let editandoReporte = false;
+        let valoresOriginales = {}; // Almacenar valores originales para comparar
+
+        // Variables de paginación
+        let paginaActual = 1;
+        let registrosPorPagina = 20;
+        let totalPaginas = 0;
+
+        // Cargar reportes al iniciar
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarReportes();
+            cargarSupervisores();
+            configurarBuscador();
+            configurarFormulario();
+        });
+
+        // Función para cargar supervisores
+        async function cargarSupervisores() {
+            try {
+                const response = await fetch('api.php?action=supervisores');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const select = document.getElementById('supervisorId');
+                    // Limpiar opciones existentes excepto la primera
+                    select.innerHTML = '<option value="">Seleccionar supervisor...</option>';
+                    
+                    data.data.forEach(supervisor => {
+                        const option = document.createElement('option');
+                        option.value = supervisor.id;
+                        option.textContent = `${supervisor.id} - ${supervisor.nombre_completo}`;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error al cargar supervisores:', error);
+            }
+        }
+
+        // Función para cargar reportes
+        async function cargarReportes() {
+            try {
+                const response = await fetch('api.php?action=read');
+                const data = await response.json();
+                
+                if (data.success) {
+                    reportes = data.data;
+                    reportesFiltrados = reportes;
+                    paginaActual = 1;
+                    calcularPaginacion();
+                    mostrarReportesPaginados();
+                    actualizarEstadisticas();
+                } else {
+                    mostrarAlerta('Error al cargar reportes', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error de conexión', 'danger');
+            }
+        }
+
+        // Función para calcular paginación
+        function calcularPaginacion() {
+            totalPaginas = Math.ceil(reportesFiltrados.length / registrosPorPagina);
+            if (paginaActual > totalPaginas && totalPaginas > 0) {
+                paginaActual = totalPaginas;
+            }
+        }
+
+        // Función para mostrar reportes paginados
+        function mostrarReportesPaginados() {
+            const inicio = (paginaActual - 1) * registrosPorPagina;
+            const fin = inicio + registrosPorPagina;
+            const reportesPagina = reportesFiltrados.slice(inicio, fin);
+
+            mostrarReportes(reportesPagina);
+            actualizarInfoPaginacion();
+            generarControlesPaginacion();
+        }
+
+        // Función para mostrar reportes en la tabla
+        function mostrarReportes(reportesAMostrar) {
+            const tbody = document.getElementById('reportesTableBody');
+            tbody.innerHTML = '';
+
+            reportesAMostrar.forEach(reporte => {
+                const row = `
+                    <tr>
+                        <td><strong>${reporte.id}</strong></td>
+                        <td>${reporte.supervisor_id}</td>
+                        <td><span class="badge bg-primary">${reporte.area}</span></td>
+                        <td><span class="badge bg-success">${reporte.asistencia}</span></td>
+                        <td>${formatearFecha(reporte.fecha)}</td>
+                        <td class="text-start" style="max-width: 200px;">
+                            <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                 title="${reporte.actividades}">
+                                ${reporte.actividades}
+                            </div>
+                        </td>
+                        <td><small class="text-muted">${formatearFechaHora(reporte.fecha_creacion)}</small></td>
+                        <td>
+                            <div class="action-buttons">
+                                <button class="btn btn-sm btn-outline-primary btn-action" onclick="editarReporte(${reporte.id})" title="Editar">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger btn-action" onclick="confirmarEliminar(${reporte.id})" title="Eliminar">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // Función para actualizar información de paginación
+        function actualizarInfoPaginacion() {
+            const inicio = (paginaActual - 1) * registrosPorPagina + 1;
+            const fin = Math.min(paginaActual * registrosPorPagina, reportesFiltrados.length);
+
+            document.getElementById('showingStart').textContent = reportesFiltrados.length > 0 ? inicio : 0;
+            document.getElementById('showingEnd').textContent = fin;
+            document.getElementById('totalRecords').textContent = reportesFiltrados.length;
+        }
+
+        // Función para generar controles de paginación
+        function generarControlesPaginacion() {
+            const paginationControls = document.getElementById('paginationControls');
+            paginationControls.innerHTML = '';
+
+            if (totalPaginas <= 1) return;
+
+            // Botón Anterior
+            const prevLi = document.createElement('li');
+            prevLi.className = `page-item ${paginaActual === 1 ? 'disabled' : ''}`;
+            prevLi.innerHTML = `<a class="page-link" href="#" onclick="cambiarPagina(${paginaActual - 1})">Anterior</a>`;
+            paginationControls.appendChild(prevLi);
+
+            // Páginas
+            const startPage = Math.max(1, paginaActual - 2);
+            const endPage = Math.min(totalPaginas, paginaActual + 2);
+
+            if (startPage > 1) {
+                const li = document.createElement('li');
+                li.className = 'page-item';
+                li.innerHTML = `<a class="page-link" href="#" onclick="cambiarPagina(1)">1</a>`;
+                paginationControls.appendChild(li);
+
+                if (startPage > 2) {
+                    const li = document.createElement('li');
+                    li.className = 'page-item disabled';
+                    li.innerHTML = `<span class="page-link">...</span>`;
+                    paginationControls.appendChild(li);
+                }
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                const li = document.createElement('li');
+                li.className = `page-item ${i === paginaActual ? 'active' : ''}`;
+                li.innerHTML = `<a class="page-link" href="#" onclick="cambiarPagina(${i})">${i}</a>`;
+                paginationControls.appendChild(li);
+            }
+
+            if (endPage < totalPaginas) {
+                if (endPage < totalPaginas - 1) {
+                    const li = document.createElement('li');
+                    li.className = 'page-item disabled';
+                    li.innerHTML = `<span class="page-link">...</span>`;
+                    paginationControls.appendChild(li);
+                }
+
+                const li = document.createElement('li');
+                li.className = 'page-item';
+                li.innerHTML = `<a class="page-link" href="#" onclick="cambiarPagina(${totalPaginas})">${totalPaginas}</a>`;
+                paginationControls.appendChild(li);
+            }
+
+            // Botón Siguiente
+            const nextLi = document.createElement('li');
+            nextLi.className = `page-item ${paginaActual === totalPaginas ? 'disabled' : ''}`;
+            nextLi.innerHTML = `<a class="page-link" href="#" onclick="cambiarPagina(${paginaActual + 1})">Siguiente</a>`;
+            paginationControls.appendChild(nextLi);
+        }
+
+        // Función para cambiar página
+        function cambiarPagina(nuevaPagina) {
+            if (nuevaPagina < 1 || nuevaPagina > totalPaginas) return;
+
+            paginaActual = nuevaPagina;
+            mostrarReportesPaginados();
+        }
+
+        // Función para actualizar estadísticas
+        function actualizarEstadisticas() {
+            const totalReportes = reportes.length;
+            const hoy = new Date().toISOString().split('T')[0];
+            const reportesHoy = reportes.filter(r => r.fecha === hoy).length;
+            
+            const totalAsistencia = reportes.reduce((sum, r) => sum + parseInt(r.asistencia), 0);
+            const promedioAsistencia = totalReportes > 0 ? Math.round(totalAsistencia / totalReportes) : 0;
+            
+            const areasUnicas = [...new Set(reportes.map(r => r.area))].length;
+
+            document.getElementById('totalReportes').textContent = totalReportes;
+            document.getElementById('reportesHoy').textContent = reportesHoy;
+            document.getElementById('promedioAsistencia').textContent = promedioAsistencia;
+            document.getElementById('areasActivas').textContent = areasUnicas;
+        }
+
+        // Configurar buscador
+        function configurarBuscador() {
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', function() {
+                const termino = this.value.toLowerCase();
+                reportesFiltrados = reportes.filter(reporte =>
+                    reporte.area.toLowerCase().includes(termino) ||
+                    reporte.supervisor_id.toString().includes(termino) ||
+                    reporte.actividades.toLowerCase().includes(termino)
+                );
+                paginaActual = 1;
+                calcularPaginacion();
+                mostrarReportesPaginados();
+            });
+        }
+
+        // Configurar formulario
+        function configurarFormulario() {
+            const guardarBtn = document.getElementById('guardarReporte');
+            guardarBtn.addEventListener('click', guardarReporte);
+
+            // Confirmar eliminación
+            document.getElementById('confirmarEliminarBtn').addEventListener('click', eliminarReporte);
+        }
+
+        // Función para abrir modal de nuevo reporte
+        function nuevoReporte() {
+            editandoReporte = false;
+            valoresOriginales = {}; // Limpiar valores originales
+            document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus-circle me-2"></i>Nuevo Reporte';
+            document.getElementById('reporteForm').reset();
+            document.getElementById('reporteId').value = '';
+            document.getElementById('fecha').value = new Date().toISOString().split('T')[0];
+            
+            // Mostrar asteriscos de campos requeridos para crear
+            document.querySelectorAll('[id^="required"]').forEach(el => el.style.display = 'inline');
+            
+            // Hacer campos obligatorios
+            document.getElementById('supervisorId').required = true;
+            document.getElementById('area').required = true;
+            document.getElementById('asistencia').required = true;
+            document.getElementById('fecha').required = true;
+            document.getElementById('actividades').required = true;
+        }
+
+        // Función para editar reporte
+        function editarReporte(id) {
+            const reporte = reportes.find(r => r.id == id);
+            if (reporte) {
+                editandoReporte = true;
+                
+                // Guardar valores originales para comparación
+                valoresOriginales = {
+                    supervisor_id: reporte.supervisor_id.toString(),
+                    area: reporte.area,
+                    asistencia: reporte.asistencia.toString(),
+                    fecha: reporte.fecha,
+                    actividades: reporte.actividades
+                };
+                
+                document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit me-2"></i>Editar Reporte <small class="text-muted">(Solo se guardan los cambios)</small>';
+                document.getElementById('reporteId').value = reporte.id;
+                document.getElementById('supervisorId').value = reporte.supervisor_id;
+                document.getElementById('area').value = reporte.area;
+                document.getElementById('asistencia').value = reporte.asistencia;
+                document.getElementById('fecha').value = reporte.fecha;
+                document.getElementById('actividades').value = reporte.actividades;
+                
+                // Ocultar asteriscos de campos requeridos para editar
+                document.querySelectorAll('[id^="required"]').forEach(el => el.style.display = 'none');
+                
+                // Hacer campos opcionales
+                document.getElementById('supervisorId').required = false;
+                document.getElementById('area').required = false;
+                document.getElementById('asistencia').required = false;
+                document.getElementById('fecha').required = false;
+                document.getElementById('actividades').required = false;
+                
+                new bootstrap.Modal(document.getElementById('reporteModal')).show();
+            }
+        }
+
+        // Función para guardar reporte
+        async function guardarReporte() {
+            const form = document.getElementById('reporteForm');
+            
+            // Para crear: validar que todos los campos requeridos estén llenos
+            if (!editandoReporte && !form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            let data = {
+                id: document.getElementById('reporteId').value
+            };
+
+            if (editandoReporte) {
+                // Solo incluir campos que han cambiado comparando con valores originales
+                const camposActuales = {
+                    supervisor_id: document.getElementById('supervisorId').value,
+                    area: document.getElementById('area').value,
+                    asistencia: document.getElementById('asistencia').value,
+                    fecha: document.getElementById('fecha').value,
+                    actividades: document.getElementById('actividades').value
+                };
+
+                // Comparar cada campo con el valor original
+                Object.keys(camposActuales).forEach(campo => {
+                    const valorActual = camposActuales[campo];
+                    const valorOriginal = valoresOriginales[campo];
+                    
+                    // Solo agregar si el valor cambió
+                    if (valorActual !== valorOriginal && valorActual !== '') {
+                        data[campo] = valorActual;
+                    }
+                });
+
+                // Verificar que al menos un campo cambió
+                if (Object.keys(data).length <= 1) {
+                    mostrarAlerta('No se detectaron cambios para actualizar', 'info');
+                    return;
+                }
+            } else {
+                // Para crear: incluir todos los campos
+                data.supervisor_id = document.getElementById('supervisorId').value;
+                data.area = document.getElementById('area').value;
+                data.asistencia = document.getElementById('asistencia').value;
+                data.fecha = document.getElementById('fecha').value;
+                data.actividades = document.getElementById('actividades').value;
+            }
+
+            const action = editandoReporte ? 'update' : 'create';
+            
+            try {
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({action: action, data: data})
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('reporteModal')).hide();
+                    mostrarAlerta(editandoReporte ? 'Reporte actualizado correctamente' : 'Reporte creado correctamente', 'success');
+                    cargarReportes();
+                } else {
+                    mostrarAlerta('Error: ' + result.message, 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error de conexión', 'danger');
+            }
+        }
+
+        // Función para confirmar eliminación
+        function confirmarEliminar(id) {
+            reporteAEliminar = id;
+            new bootstrap.Modal(document.getElementById('confirmarEliminar')).show();
+        }
+
+        // Función para eliminar reporte
+        async function eliminarReporte() {
+            if (!reporteAEliminar) return;
+
+            try {
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({action: 'delete', data: {id: reporteAEliminar}})
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('confirmarEliminar')).hide();
+                    mostrarAlerta('Reporte eliminado correctamente', 'success');
+                    cargarReportes();
+                } else {
+                    mostrarAlerta('Error al eliminar reporte', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error de conexión', 'danger');
+            }
+
+            reporteAEliminar = null;
+        }
+
+        // Función para mostrar alertas
+        function mostrarAlerta(mensaje, tipo) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${tipo} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            alertDiv.innerHTML = `
+                ${mensaje}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(alertDiv);
+
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.parentNode.removeChild(alertDiv);
+                }
+            }, 5000);
+        }
+
+        // Funciones auxiliares
+        function formatearFecha(fecha) {
+            return new Date(fecha + 'T00:00:00').toLocaleDateString('es-ES');
+        }
+
+        function formatearFechaHora(fechaHora) {
+            return new Date(fechaHora).toLocaleString('es-ES');
+        }
+
+        // Configurar evento para abrir modal de nuevo reporte
+        document.getElementById('reporteModal').addEventListener('show.bs.modal', function (event) {
+            if (!editandoReporte) {
+                nuevoReporte();
+            }
+        });
+    </script>
+</body>
+</html>
